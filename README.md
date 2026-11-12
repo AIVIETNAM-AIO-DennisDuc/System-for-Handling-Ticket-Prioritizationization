@@ -1,4 +1,4 @@
 # RAG-System-for-Auto-Management-from-Messages
 
 ## Overview 
-Work task messages usually got forgotten by employees from managers and clients. This project receives input text from chat messages, reads work-related messages then automate organizes those messages into employee's workplace so the employee won't miss their work.      
+Work task messages from managers and clients often get forgotten by employees. This project receives input text from chat messages, reads and extracts work-related messages, then automatically organizes them into employees’ workspaces so they won’t miss their work.  
