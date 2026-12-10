@@ -64,30 +64,32 @@ _Xóa từ khóa:_ bỏ các từ như `dashboard`, `billing`, `connector` khỏ
 
 ## Model 2: Phân loại mức độ khẩn cấp (urgent level)
 
-> Phần này nhóm sẽ bổ sung.
+- **Đầu vào** là nội dung tiếng Anh của ticket trong cột `content`.
+- **Đầu ra** gồm điểm tin cậy và một trong bốn nhãn `critical`, `high`, `medium`, `low`. Luật SLA chuyển các nhãn này thành P1–P4.
+- **Chuẩn bị dữ liệu** gồm lọc ticket trống, chuẩn hóa nội dung để nhận diện bản sao và loại các bản sao hoặc sự cố lặp qua các tập theo thời gian. TF-IDF được fit trên tập train.
 
-- **Đầu vào:** _(điền)_
-- **Đầu ra:** `critical`, `high`, `medium`, `low` và confidence score.
-- **Tiền xử lý:** _(điền)_
+### Thuật toán baseline: Logistic Regression (Sprint 2)
 
-### Thuật toán baseline: _(điền)_
+Dùng TF-IDF theo từ đơn và cụm hai từ, với `C=1.0` và `class_weight="balanced"`.
 
-_(Mô tả)_
+### Thuật toán chính: Logistic Regression (Sprint 3)
 
-### Thuật toán chính: _(điền)_
-
-_(Mô tả)_
+Kết hợp TF-IDF theo từ đơn, cụm hai từ và cụm 3–5 ký tự trong từ. Lọc đặc trưng hiếm và dùng `sublinear_tf=True` để giảm ảnh hưởng của từ lặp. Giảm `C` xuống `0.25` để tăng regularization. Model và TF-IDF nằm trong cùng pipeline [priority_pipeline.pkl](models/urgency/priority_pipeline.pkl).
 
 ### Kết quả trên tập test
 
-| Thuật toán   | Accuracy | Macro-F1 |
-| ------------ | -------- | -------- |
-| _(baseline)_ |          |          |
-| _(chính)_    |          |          |
+Hai cấu hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng.
+
+| Cấu hình | Accuracy | Macro-F1 | Recall critical |
+| --- | ---: | ---: | ---: |
+| Logistic Regression Sprint 2 | 0.9961 | 0.9860 | 23/24 |
+| Logistic Regression Sprint 3 | 0.9913 | 0.9770 | 23/24 |
 
 ### Kết luận
 
-_(điền)_
+Chọn cấu hình Sprint 3 vì đạt điểm trung bình cao nhất trên hai phép kiểm định dùng để chọn mô hình. Trong phép thử giữ riêng hai chủ đề `dashboards` và `alerts` khỏi tập train, Macro-F1 của Logistic Regression tăng từ **0.626** lên **0.659**. Macro-F1 trên test Polaris theo thời gian giảm từ **0.9860** xuống **0.9770**.
+
+**Hạn chế.** Trên 20 ticket tiếng Anh tự viết ngoài Polaris, cấu hình Sprint 3 bỏ sót cả 10 ca có nhãn kỳ vọng `critical`. Kết quả trên Polaris vì vậy cần được đọc cùng kết quả trên ticket có cách diễn đạt khác.
 
 ## Gọi LLM và SLA rule
 
@@ -122,10 +124,10 @@ Thời hạn được nhân với hệ số theo khách hàng (enterprise 0.5, g
 │   └── classifiers/
 │       ├── base.py            # Khuôn chung cho model
 │       ├── problem_type.py    # Model 1
-│       └── urgency.py         # Model 2 (đang trống)
-├── models/                    # File model, không đưa lên git
+│       └── urgency.py         # Model 2
+├── models/                    # Model Problem Type và Urgency
 ├── data/                      # Dữ liệu train, validation, test
-├── training/                  # Script train lại model 1
+├── training/                  # Script train lại hai model
 ├── tests/                     # Kiểm thử
 ├── docs/                      # Ảnh kiến trúc, kế hoạch
 ├── notebooks/                 # Notebook thử nghiệm
@@ -138,10 +140,11 @@ Thời hạn được nhân với hệ số theo khách hàng (enterprise 0.5, g
 pip install -r requirements.txt
 ```
 
-Thư mục `models/` không có trên git. Sau khi clone, chép file model vào `models/problem_type/`, hoặc train lại:
+Nhánh này có sẵn hai model trong `models/problem_type/` và `models/urgency/`. Nếu cần train lại, chạy các lệnh sau.
 
 ```bash
 python training/train_problem_type.py
+python training/train_urgency.py
 ```
 
 Chạy ứng dụng và kiểm thử:
