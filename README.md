@@ -78,18 +78,25 @@ Kết hợp TF-IDF theo từ đơn, cụm hai từ và cụm 3–5 ký tự tron
 
 ### Kết quả trên tập test
 
-Hai cấu hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng.
-
-| Cấu hình | Accuracy | Macro-F1 | Recall critical |
+| Thuật toán | Macro-F1 trên test Polaris | Recall `critical` trên test | Macro-F1 khi giữ riêng chủ đề |
 | --- | ---: | ---: | ---: |
-| Logistic Regression Sprint 2 | 0.9961 | 0.9860 | 23/24 |
-| Logistic Regression Sprint 3 | 0.9913 | 0.9770 | 23/24 |
+| Logistic Regression Sprint 2 (baseline) | 0.9860 | 23/24 (95.8%) | 0.6256 |
+| **Logistic Regression Sprint 3 (chính)** | 0.9770 | 23/24 (95.8%) | **0.6589** |
+| Linear SVM Sprint 3 (đối chứng) | **0.9935** | 23/24 (95.8%) | 0.6222 |
+| Random Forest Sprint 3 (đối chứng) | 0.9697 | 21/24 (87.5%) | 0.5937 |
+
+Các cấu hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng. Linear SVM dùng TF-IDF theo từ và ký tự, `C=0.75` và hiệu chỉnh sigmoid. Random Forest dùng TF-IDF theo từ, giới hạn độ sâu 64 và ít nhất hai mẫu mỗi lá.
+
+*Giữ riêng chủ đề* nghĩa là huấn luyện lại từng cấu hình với hai chủ đề `dashboards` và `alerts` được giữ ngoài tập train, rồi chấm trên các ticket thuộc hai chủ đề đó.
 
 ### Kết luận
 
-Chọn cấu hình Sprint 3 vì đạt điểm trung bình cao nhất trên hai phép kiểm định dùng để chọn mô hình. Trong phép thử giữ riêng hai chủ đề `dashboards` và `alerts` khỏi tập train, Macro-F1 của Logistic Regression tăng từ **0.626** lên **0.659**. Macro-F1 trên test Polaris theo thời gian giảm từ **0.9860** xuống **0.9770**.
+**Sử dụng Logistic Regression Sprint 3** cho hệ thống.
 
-**Hạn chế.** Trên 20 ticket tiếng Anh tự viết ngoài Polaris, cấu hình Sprint 3 bỏ sót cả 10 ca có nhãn kỳ vọng `critical`. Kết quả trên Polaris vì vậy cần được đọc cùng kết quả trên ticket có cách diễn đạt khác.
+- Cấu hình này có Macro-F1 cao nhất trong phép thử giữ riêng chủ đề và đạt điểm trung bình cao nhất trên hai phép kiểm định dùng để chọn mô hình.
+- Linear SVM đạt Macro-F1 cao nhất trên test Polaris theo thời gian. Logistic Regression giữ recall `critical` ở 23/24 và giảm Macro-F1 từ 0.9860 xuống 0.9770 so với baseline.
+
+**Hạn chế.** Cả ba mô hình Sprint 3 bỏ sót 10/10 ca có nhãn kỳ vọng `critical` trong bộ 20 ticket tiếng Anh tự viết ngoài Polaris. Kết quả trên test Polaris phản ánh hiệu năng trong cùng nguồn dữ liệu.
 
 ## Gọi LLM và SLA rule
 
