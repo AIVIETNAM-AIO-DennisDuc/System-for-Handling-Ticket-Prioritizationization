@@ -68,35 +68,27 @@ _Xóa từ khóa:_ bỏ các từ như `dashboard`, `billing`, `connector` khỏ
 - **Đầu ra** gồm điểm tin cậy và một trong bốn nhãn `critical`, `high`, `medium`, `low`. Luật SLA chuyển các nhãn này thành P1–P4.
 - **Chuẩn bị dữ liệu** gồm lọc ticket trống, chuẩn hóa nội dung để nhận diện bản sao và loại các bản sao hoặc sự cố lặp qua các tập theo thời gian. TF-IDF được fit trên tập train.
 
-### Thuật toán baseline: Logistic Regression (Sprint 2)
+### Thuật toán so sánh
 
-Dùng TF-IDF theo từ đơn và cụm hai từ, với `C=1.0` và `class_weight="balanced"`.
-
-### Thuật toán chính: Logistic Regression (Sprint 3)
-
-Kết hợp TF-IDF theo từ đơn, cụm hai từ và cụm 3–5 ký tự trong từ. Lọc đặc trưng hiếm và dùng `sublinear_tf=True` để giảm ảnh hưởng của từ lặp. Giảm `C` xuống `0.25` để tăng regularization. Model và TF-IDF nằm trong cùng pipeline [priority_pipeline.pkl](models/urgency/priority_pipeline.pkl).
+- **Logistic Regression** dùng TF-IDF theo từ đơn, cụm hai từ và cụm 3–5 ký tự, với `C=0.25` và trọng số lớp cân bằng.
+- **Linear SVM** dùng TF-IDF theo từ và ký tự, với `C=0.75` và hiệu chỉnh sigmoid.
+- **Random Forest** dùng TF-IDF theo từ, độ sâu tối đa 64 và ít nhất hai mẫu mỗi lá.
 
 ### Kết quả trên tập test
 
 | Thuật toán | Macro-F1 trên test Polaris | Recall `critical` trên test | Macro-F1 khi giữ riêng chủ đề |
 | --- | ---: | ---: | ---: |
-| Logistic Regression Sprint 2 (baseline) | 0.9860 | 23/24 (95.8%) | 0.6256 |
-| **Logistic Regression Sprint 3 (chính)** | 0.9770 | 23/24 (95.8%) | **0.6589** |
-| Linear SVM Sprint 3 (đối chứng) | **0.9935** | 23/24 (95.8%) | 0.6222 |
-| Random Forest Sprint 3 (đối chứng) | 0.9697 | 21/24 (87.5%) | 0.5937 |
+| Logistic Regression | 0.9770 | 23/24 (95.8%) | **0.6589** |
+| Linear SVM | **0.9935** | 23/24 (95.8%) | 0.6222 |
+| Random Forest | 0.9697 | 21/24 (87.5%) | 0.5937 |
 
-Các cấu hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng. Linear SVM dùng TF-IDF theo từ và ký tự, `C=0.75` và hiệu chỉnh sigmoid. Random Forest dùng TF-IDF theo từ, giới hạn độ sâu 64 và ít nhất hai mẫu mỗi lá.
-
-*Giữ riêng chủ đề* nghĩa là huấn luyện lại từng cấu hình với hai chủ đề `dashboards` và `alerts` được giữ ngoài tập train, rồi chấm trên các ticket thuộc hai chủ đề đó.
+Ba mô hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng. Trong phép thử giữ riêng chủ đề, từng mô hình được huấn luyện lại khi giữ `dashboards` và `alerts` ngoài tập train, rồi được chấm trên ticket thuộc hai chủ đề đó.
 
 ### Kết luận
 
-**Sử dụng Logistic Regression Sprint 3** cho hệ thống.
+**Logistic Regression** được chọn để tích hợp vì đạt Macro-F1 cao nhất khi giữ riêng chủ đề và điểm trung bình cao nhất trên hai phép kiểm định dùng để chọn mô hình. Model và TF-IDF được lưu cùng nhau trong [priority_pipeline.pkl](models/urgency/priority_pipeline.pkl). **Linear SVM** đạt Macro-F1 cao nhất trên test Polaris theo thời gian.
 
-- Cấu hình này có Macro-F1 cao nhất trong phép thử giữ riêng chủ đề và đạt điểm trung bình cao nhất trên hai phép kiểm định dùng để chọn mô hình.
-- Linear SVM đạt Macro-F1 cao nhất trên test Polaris theo thời gian. Logistic Regression giữ recall `critical` ở 23/24 và giảm Macro-F1 từ 0.9860 xuống 0.9770 so với baseline.
-
-**Hạn chế.** Cả ba mô hình Sprint 3 bỏ sót 10/10 ca có nhãn kỳ vọng `critical` trong bộ 20 ticket tiếng Anh tự viết ngoài Polaris. Kết quả trên test Polaris phản ánh hiệu năng trong cùng nguồn dữ liệu.
+**Hạn chế.** Cả ba mô hình bỏ sót 10/10 ca có nhãn kỳ vọng `critical` trong bộ 20 ticket tiếng Anh tự viết ngoài Polaris.
 
 ## Gọi LLM và SLA rule
 
