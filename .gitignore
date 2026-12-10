@@ -1,4 +1,7 @@
-models/
+models/*
+!models/urgency/
+models/urgency/*
+!models/urgency/priority_pipeline.pkl
 __pycache__/
 .pytest_cache/
 .env
