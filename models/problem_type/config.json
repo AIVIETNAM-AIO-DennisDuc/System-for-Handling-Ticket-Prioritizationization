@@ -1,0 +1,13 @@
+{
+  "threshold": 0.7,
+  "classes": [
+    "alerts",
+    "attribution",
+    "billing",
+    "connectors",
+    "dashboards",
+    "northstar",
+    "reports",
+    "users_workspace"
+  ]
+}
