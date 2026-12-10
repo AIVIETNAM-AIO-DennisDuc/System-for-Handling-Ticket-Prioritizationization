@@ -1,6 +1,8 @@
 """Chạy:  python -m pytest"""
 import pytest
 
+from ticket_system import config
+from ticket_system.classifiers.urgency import MODEL_FILENAME, URGENCY_MODEL_DIR
 from ticket_system.classifiers import (Classifier, Prediction, ProblemTypeClassifier,
                                        UrgencyClassifier)
 from ticket_system.pipeline import TicketPipeline
@@ -67,10 +69,15 @@ def test_report_escapes_formula(tmp_path):
 
 
 def test_real_models(tmp_path):
+    if not (URGENCY_MODEL_DIR / MODEL_FILENAME).is_file():
+        pytest.skip("Run python training/train_urgency.py to generate the Urgency model.")
     pipeline = TicketPipeline(ProblemTypeClassifier(), UrgencyClassifier(),
                               TicketStore(tmp_path / "real.db"))
-    result = pipeline.process({"content": "I was double charged on my latest invoice."})
+    result = pipeline.process({"content": "I was double charged on my latest invoice."},
+                              use_llm=False)
     assert result["problem_type"] == "billing"
-    assert (result["urgency"], result["priority"], result["deadline"]) == (None, None, None)
-    assert result["needs_review"] == 1
-    assert build_ticket_table(pipeline.store.list_all())["sla_status"].tolist() == ["-"]
+    assert result["urgency_source"] == "model"
+    assert result["urgency"] in config.URGENCY_LEVELS
+    assert result["priority"] == config.PRIORITY_BY_URGENCY[result["urgency"]]
+    assert result["deadline"] is not None
+    assert build_ticket_table(pipeline.store.list_all())["sla_status"].tolist() == ["On track"]
