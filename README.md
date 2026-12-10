@@ -1,29 +1,185 @@
-# System-for-Auto-Management-from-Messages
+# Hệ thống phân loại mức độ khẩn cấp của ticket hỗ trợ (ITSM)
 
-## Overview 
-Work task messages from managers and clients often get forgotten by employees. This project receives input text from chat messages, reads and extracts work-related messages, then export reports for employees to keep track of their tasks.
+## Giới thiệu
 
-## System Pipeline 
-<img width="8010" height="9360" alt="AI2027_Conquer_System_Pipeline_Final drawio" src="https://github.com/user-attachments/assets/848fd650-a877-45fb-acf8-fe3a52aa5fe5" />
+Dự án tự động hóa khâu **tiếp nhận và điều phối ticket hỗ trợ kỹ thuật** bằng NLP và Machine Learning. Với mỗi ticket, hệ thống:
 
+1. Lọc spam và gộp ticket trùng.
+2. Chạy song song hai model: phân loại **loại vấn đề** và **mức độ khẩn cấp**, kèm confidence score.
+3. Gọi LLM bên ngoài khi model không đủ tự tin.
+4. Áp dụng SLA rule để xác định priority (P1–P4), deadline và team xử lý.
+5. Đưa ticket vào hàng đợi, ghi nhận phản hồi của nhân viên để train lại.
 
-## Cách chạy
+### Trạng thái hiện tại
+
+| Thành phần                                              | Trạng thái    |
+| ------------------------------------------------------- | ------------- |
+| Giao diện, lọc spam/trùng, SLA rule, hàng đợi, xuất CSV | Đã có         |
+| Model problem type                                      | Đã tích hợp   |
+| Model urgent level                                      | Chưa tích hợp |
+| API LLM                                                 | Chưa tích hợp |
+
+Khi chưa có model urgent level, ticket vẫn được phân team nhưng chưa có priority và deadline.
+
+## Kiến trúc
+
+![Kiến trúc hệ thống](docs/architecture.png)
+
+Màu xanh là phần đã có code. Màu vàng, viền nét đứt là phần chờ tích hợp.
+
+## Công nghệ sử dụng
+
+| Nhóm             | Công nghệ              |
+| ---------------- | ---------------------- |
+| Ngôn ngữ         | Python 3.10+           |
+| Giao diện        | Streamlit              |
+| Machine Learning | CatBoost, scikit-learn |
+| Xử lý dữ liệu    | pandas                 |
+| Lưu trữ          | SQLite                 |
+| Kiểm thử         | pytest                 |
+
+## Dữ liệu
+
+[Polaris Support Tickets v2](https://huggingface.co/datasets/VladislavMarinovich/polaris-support-tickets-v2): ticket hỗ trợ **mô phỏng**, tiếng Anh. Chi tiết xem [data/README.md](data/README.md).
+
+| Tập        | Số ticket |
+| ---------- | --------- |
+| Train      | 18.175    |
+| Validation | 2.286     |
+| Test       | 2.400     |
+
+## Model 1: Phân loại loại vấn đề (problem type)
+
+- **Đầu vào:** nội dung ticket (`content`).
+- **Đầu ra:** một trong 8 nhãn (`alerts`, `attribution`, `billing`, `connectors`, `dashboards`, `northstar`, `reports`, `users_workspace`) và confidence score.
+- **Tiền xử lý:** chuyển chữ thường; che email, URL, số; bỏ dấu câu; loại ticket trùng trong tập train.
+
+### Thuật toán baseline: Decision Tree
+
+Dùng đặc trưng TF-IDF (1–2 từ). Đơn giản, train nhanh, làm mốc so sánh.
+
+### Thuật toán chính: CatBoost
+
+Gradient boosting, nhận trực tiếp văn bản qua `text_features`. Cấu hình: 500 vòng, learning rate 0.15, depth 6, cân bằng trọng số lớp.
+
+### Kết quả trên tập test
+
+| Thuật toán                      | Accuracy  | Macro-F1  | ECE (càng thấp càng tốt) | Macro-F1 khi xóa từ khóa |
+| ------------------------------- | --------- | --------- | ------------------------ | ------------------------ |
+| Decision Tree (baseline)        | 0.975     | 0.971     | 0.025                    | 0.521                    |
+| **CatBoost (chính)**            | **0.996** | **0.995** | **0.005**                | 0.965                    |
+| Logistic Regression (đối chứng) | 0.999     | 0.999     | 0.027                    | 0.984                    |
+
+_Xóa từ khóa:_ bỏ các từ như `dashboard`, `billing`, `connector` khỏi ticket test để xem model có phụ thuộc vào từ khóa không.
+
+### Kết luận
+
+**Sử dụng CatBoost** cho hệ thống:
+
+- Tốt hơn baseline ở cả bốn chỉ số, và bền hơn rõ rệt khi thiếu từ khóa.
+- Confidence sát với độ chính xác thực tế (ECE thấp nhất), phù hợp để quyết định khi nào gọi LLM.
+
+**Hạn chế:** Logistic Regression có Accuracy và Macro-F1 cao hơn CatBoost một chút. Điểm số cao một phần do dữ liệu mô phỏng khá dễ, nên kết quả trên ticket thật có thể thấp hơn.
+
+## Model 2: Phân loại mức độ khẩn cấp (urgent level)
+
+> Phần này nhóm sẽ bổ sung.
+
+- **Đầu vào:** _(điền)_
+- **Đầu ra:** `critical`, `high`, `medium`, `low` và confidence score.
+- **Tiền xử lý:** _(điền)_
+
+### Thuật toán baseline: _(điền)_
+
+_(Mô tả)_
+
+### Thuật toán chính: _(điền)_
+
+_(Mô tả)_
+
+### Kết quả trên tập test
+
+| Thuật toán   | Accuracy | Macro-F1 |
+| ------------ | -------- | -------- |
+| _(baseline)_ |          |          |
+| _(chính)_    |          |          |
+
+### Kết luận
+
+_(điền)_
+
+## Gọi LLM và SLA rule
+
+**Gọi LLM:** khi confidence của model thấp hơn ngưỡng (mặc định 0.5, chỉnh được trên giao diện).
+
+**SLA rule:**
+
+| Urgent level | Priority | Thời hạn gốc |
+| ------------ | -------- | ------------ |
+| critical     | P1       | 1 giờ        |
+| high         | P2       | 4 giờ        |
+| medium       | P3       | 24 giờ       |
+| low          | P4       | 72 giờ       |
+
+Thời hạn được nhân với hệ số theo khách hàng (enterprise 0.5, growth 0.75, starter 1.0), tính từ lúc khách gửi. Các hệ số và tên team là giá trị tạm, sửa trong `ticket_system/config.py`.
+
+## Cấu trúc thư mục
+
+```
+.
+├── Dashboard/
+│   └── Web_UI.py              # Giao diện Streamlit (file chạy chính)
+├── ticket_system/             # Logic xử lý
+│   ├── config.py              # Ngưỡng, SLA, team
+│   ├── pipeline.py            # Luồng xử lý chính
+│   ├── preprocessing.py       # Làm sạch văn bản
+│   ├── filters.py             # Lọc spam, ticket trùng
+│   ├── sla.py                 # Priority, deadline, team
+│   ├── storage.py             # Lưu ticket vào SQLite
+│   ├── report.py              # Bảng dữ liệu, xuất CSV
+│   ├── llm_fallback.py        # Chỗ gọi API LLM (đang trống)
+│   └── classifiers/
+│       ├── base.py            # Khuôn chung cho model
+│       ├── problem_type.py    # Model 1
+│       └── urgency.py         # Model 2 (đang trống)
+├── models/                    # File model, không đưa lên git
+├── data/                      # Dữ liệu train, validation, test
+├── training/                  # Script train lại model 1
+├── tests/                     # Kiểm thử
+├── docs/                      # Ảnh kiến trúc, kế hoạch
+├── notebooks/                 # Notebook thử nghiệm
+└── requirements.txt
+```
+
+## Cài đặt và chạy
 
 ```bash
 pip install -r requirements.txt
+```
+
+Thư mục `models/` không có trên git. Sau khi clone, chép file model vào `models/problem_type/`, hoặc train lại:
+
+```bash
+python training/train_problem_type.py
+```
+
+Chạy ứng dụng và kiểm thử:
+
+```bash
 streamlit run Dashboard/Web_UI.py
 python -m pytest
 ```
 
-Chưa tích hợp: API LLM (`ticket_system/llm_fallback.py`) và model urgency (`ticket_system/classifiers/urgency.py`).
+Ví dụ file JSON đầu vào:
 
-## Cấu trúc
+```json
+{
+  "content": "I was double charged on my latest invoice.",
+  "customer_tier": "growth",
+  "time_at": "2026-12-10T10:00:00+07:00"
+}
+```
 
-| Đường dẫn | Nội dung |
-|---|---|
-| `Dashboard/Web_UI.py` | Giao diện |
-| `ticket_system/pipeline.py` | Luồng xử lý chính |
-| `ticket_system/classifiers/` | Hai model |
-| `ticket_system/config.py` | Ngưỡng, SLA, team |
-| `training/` | Train lại model |
-| `docs/ROADMAP.md` | Kế hoạch hoàn thiện |
+## Hướng phát triển
+
+Xem [docs/ROADMAP.md](docs/ROADMAP.md).
