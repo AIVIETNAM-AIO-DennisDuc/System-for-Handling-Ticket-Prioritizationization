@@ -10,22 +10,9 @@ Dự án tự động hóa khâu **tiếp nhận và điều phối ticket hỗ 
 4. Áp dụng SLA rule để xác định priority (P1–P4), deadline và team xử lý.
 5. Đưa ticket vào hàng đợi, ghi nhận phản hồi của nhân viên để train lại.
 
-### Trạng thái hiện tại
-
-| Thành phần                                              | Trạng thái    |
-| ------------------------------------------------------- | ------------- |
-| Giao diện, lọc spam/trùng, SLA rule, hàng đợi, xuất CSV | Đã có         |
-| Model problem type                                      | Đã tích hợp   |
-| Model urgent level                                      | Chưa tích hợp |
-| API LLM                                                 | Chưa tích hợp |
-
-Khi chưa có model urgent level, ticket vẫn được phân team nhưng chưa có priority và deadline.
-
 ## Kiến trúc
 
-![Kiến trúc hệ thống](docs/architecture.png)
-
-Màu xanh là phần đã có code. Màu vàng, viền nét đứt là phần chờ tích hợp.
+<img width="8010" height="9360" alt="AI2027_Conquer_System_Pipeline_Final drawio" src="https://github.com/user-attachments/assets/848fd650-a877-45fb-acf8-fe3a52aa5fe5" />
 
 ## Công nghệ sử dụng
 
@@ -38,15 +25,9 @@ Màu xanh là phần đã có code. Màu vàng, viền nét đứt là phần ch
 | Lưu trữ          | SQLite                 |
 | Kiểm thử         | pytest                 |
 
-## Dữ liệu
+## Kiến trúc hệ thống
 
 [Polaris Support Tickets v2](https://huggingface.co/datasets/VladislavMarinovich/polaris-support-tickets-v2): ticket hỗ trợ **mô phỏng**, tiếng Anh. Chi tiết xem [data/README.md](data/README.md).
-
-| Tập        | Số ticket |
-| ---------- | --------- |
-| Train      | 18.175    |
-| Validation | 2.286     |
-| Test       | 2.400     |
 
 ## Model 1: Phân loại loại vấn đề (problem type)
 
@@ -179,7 +160,3 @@ Ví dụ file JSON đầu vào:
   "time_at": "2026-12-10T10:00:00+07:00"
 }
 ```
-
-## Hướng phát triển
-
-Xem [docs/ROADMAP.md](docs/ROADMAP.md).
