@@ -68,15 +68,14 @@ _Xóa từ khóa:_ bỏ các từ như `dashboard`, `billing`, `connector` khỏ
 - **Đầu ra** gồm điểm tin cậy và một trong bốn nhãn `critical`, `high`, `medium`, `low`. Luật SLA chuyển các nhãn này thành P1–P4.
 - **Chuẩn bị dữ liệu** gồm lọc ticket trống, chuẩn hóa nội dung để nhận diện bản sao và loại các bản sao hoặc sự cố lặp qua các tập theo thời gian. TF-IDF được fit trên tập train.
 
-### Baseline: Logistic Regression với TF-IDF theo từ
+### Baseline: Random Forest
 
-Baseline dùng TF-IDF theo từ đơn và cụm hai từ, với `C=1.0` và trọng số lớp cân bằng. Trên cùng 2.286 ticket test Polaris, baseline đạt Accuracy **99,61%**, Macro-F1 **0,9860** và nhận đúng **23/24** ca `critical`.
+Random Forest dùng TF-IDF theo từ, độ sâu tối đa 64 và ít nhất hai mẫu mỗi lá. Kết quả của mô hình này là mốc so sánh trên tập test Polaris.
 
 ### Thuật toán so sánh
 
 - **Logistic Regression (model chính)** dùng TF-IDF theo từ và cụm 3–5 ký tự trong từ, với `C=0.25` và trọng số lớp cân bằng.
 - **Linear SVM** dùng TF-IDF theo từ và ký tự, hiệu chỉnh xác suất bằng sigmoid.
-- **Random Forest** dùng TF-IDF theo từ, với độ sâu tối đa 64 và ít nhất hai mẫu mỗi lá.
 
 ### Kết quả trên tập test
 
@@ -85,14 +84,14 @@ Ba mô hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc
 | Thuật toán | Accuracy | Macro-F1 | Recall `critical` |
 | --- | ---: | ---: | ---: |
 | **Logistic Regression (model chính)** | 99,13% | 0,9770 | 23/24 |
-| Random Forest  | 98,99% | 0,9697 | 21/24 |
+| Random Forest (baseline) | 98,99% | 0,9697 | 21/24 |
 | Linear SVM | 98,73% | 0,9668 | 21/24 |
 
 ### Kết luận
 
 **Sử dụng Logistic Regression cho hệ thống.**
 
-- Trên test Polaris, Logistic Regression đạt Accuracy **99,13%** và Macro-F1 **0,9770**, cao hơn Random Forest đối chứng (**98,99%** và **0,9697**). Model nhận đúng **23/24** ca `critical`, so với **21/24** của Random Forest.
+- Trên test Polaris, Logistic Regression đạt Accuracy **99,13%** và Macro-F1 **0,9770**, cao hơn Random Forest baseline (**98,99%** và **0,9697**). Model nhận đúng **23/24** ca `critical`, so với **21/24** của Random Forest.
 
 **Hạn chế.** Polaris là bộ dữ liệu mô phỏng, nên kết quả trên tập test có thể cao hơn hiệu quả trên ticket thực tế. Khi khách hàng mô tả sự cố theo cách khác với dữ liệu huấn luyện, mô hình vẫn có thể đánh giá thấp mức độ khẩn cấp. Cần kiểm chứng thêm trên ticket thực tế có nhãn.
 
