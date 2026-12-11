@@ -6,10 +6,6 @@
 # Database
 tickets.db
 
-# Models
-models/problem_type/catboost_problem_type.cbm
-models/urgency/LogisticRegression_UrgencyType.pkl
-
 # Python
 __pycache__/
 *.py[cod]
