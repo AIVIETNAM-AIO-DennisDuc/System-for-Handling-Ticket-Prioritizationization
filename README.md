@@ -6,7 +6,7 @@ Dự án tự động hóa khâu **tiếp nhận và điều phối ticket hỗ 
 
 1. Lọc spam và gộp ticket trùng.
 2. Chạy song song hai model: phân loại **loại vấn đề** và **mức độ khẩn cấp**, kèm confidence score.
-3. Gọi LLM bên ngoài khi model không đủ tự tin.
+3. Gắn cờ xem lại khi confidence thấp. Bước gọi LLM đang chờ tích hợp.
 4. Áp dụng SLA rule để xác định priority (P1–P4), deadline và team xử lý.
 5. Đưa ticket vào hàng đợi, ghi nhận phản hồi của nhân viên để train lại.
 
@@ -64,34 +64,40 @@ _Xóa từ khóa:_ bỏ các từ như `dashboard`, `billing`, `connector` khỏ
 
 ## Model 2: Phân loại mức độ khẩn cấp (urgent level)
 
-> Phần này nhóm sẽ bổ sung.
+- **Đầu vào** là nội dung tiếng Anh của ticket trong cột `content`.
+- **Đầu ra** gồm điểm tin cậy và một trong bốn nhãn `critical`, `high`, `medium`, `low`. Luật SLA chuyển các nhãn này thành P1–P4.
+- **Chuẩn bị dữ liệu** gồm lọc ticket trống, chuẩn hóa nội dung để nhận diện bản sao và loại các bản sao hoặc sự cố lặp qua các tập theo thời gian. TF-IDF được fit trên tập train.
 
-- **Đầu vào:** _(điền)_
-- **Đầu ra:** `critical`, `high`, `medium`, `low` và confidence score.
-- **Tiền xử lý:** _(điền)_
+### Baseline: Random Forest
 
-### Thuật toán baseline: _(điền)_
+Random Forest dùng TF-IDF theo từ, độ sâu tối đa 64 và ít nhất hai mẫu mỗi lá. Kết quả của mô hình này là mốc so sánh trên tập test Polaris.
 
-_(Mô tả)_
+### Thuật toán so sánh
 
-### Thuật toán chính: _(điền)_
-
-_(Mô tả)_
+- **Logistic Regression (model chính)** dùng TF-IDF theo từ và cụm 3–5 ký tự trong từ, với `C=0.25` và trọng số lớp cân bằng.
+- **Linear SVM** dùng TF-IDF theo từ và ký tự, hiệu chỉnh xác suất bằng sigmoid.
 
 ### Kết quả trên tập test
 
-| Thuật toán   | Accuracy | Macro-F1 |
-| ------------ | -------- | -------- |
-| _(baseline)_ |          |          |
-| _(chính)_    |          |          |
+Ba mô hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng. Cột recall ghi số ca critical nhận đúng trên tổng số ca critical.
+
+| Thuật toán | Accuracy | Macro-F1 | Recall `critical` |
+| --- | ---: | ---: | ---: |
+| **Logistic Regression (model chính)** | 99,13% | 0,9770 | 23/24 |
+| Random Forest (baseline) | 98,99% | 0,9697 | 21/24 |
+| Linear SVM | 98,73% | 0,9668 | 21/24 |
 
 ### Kết luận
 
-_(điền)_
+**Sử dụng Logistic Regression cho hệ thống.**
+
+- Trên test Polaris, Logistic Regression đạt Accuracy **99,13%** và Macro-F1 **0,9770**, cao hơn Random Forest baseline (**98,99%** và **0,9697**). Model nhận đúng **23/24** ca `critical`, so với **21/24** của Random Forest.
+
+**Hạn chế.** Polaris là bộ dữ liệu mô phỏng, nên kết quả trên tập test có thể cao hơn hiệu quả trên ticket thực tế. Khi khách hàng mô tả sự cố theo cách khác với dữ liệu huấn luyện, mô hình vẫn có thể đánh giá thấp mức độ khẩn cấp. Cần kiểm chứng thêm trên ticket thực tế có nhãn.
 
 ## Gọi LLM và SLA rule
 
-**Gọi LLM:** khi confidence của model thấp hơn ngưỡng (mặc định 0.5, chỉnh được trên giao diện).
+**Xử lý confidence thấp.** Hệ thống dùng ngưỡng mặc định 0,5, có thể chỉnh trên giao diện. Với phiên bản hiện tại, LLM fallback đang chờ tích hợp và ticket có confidence thấp được gắn cờ để nhân viên xem lại.
 
 **SLA rule:**
 
@@ -122,10 +128,10 @@ Thời hạn được nhân với hệ số theo khách hàng (enterprise 0.5, g
 │   └── classifiers/
 │       ├── base.py            # Khuôn chung cho model
 │       ├── problem_type.py    # Model 1
-│       └── urgency.py         # Model 2 (đang trống)
-├── models/                    # File model, không đưa lên git
+│       └── urgency.py         # Model 2
+├── models/                    # Model Problem Type và Urgency
 ├── data/                      # Dữ liệu train, validation, test
-├── training/                  # Script train lại model 1
+├── training/                  # Script train lại hai model
 ├── tests/                     # Kiểm thử
 ├── docs/                      # Ảnh kiến trúc, kế hoạch
 ├── notebooks/                 # Notebook thử nghiệm
@@ -138,10 +144,11 @@ Thời hạn được nhân với hệ số theo khách hàng (enterprise 0.5, g
 pip install -r requirements.txt
 ```
 
-Thư mục `models/` không có trên git. Sau khi clone, chép file model vào `models/problem_type/`, hoặc train lại:
+Nhánh này có sẵn hai model trong `models/problem_type/` và `models/urgency/`. Nếu cần train lại, chạy các lệnh sau.
 
 ```bash
 python training/train_problem_type.py
+python training/train_urgency.py
 ```
 
 Chạy ứng dụng và kiểm thử:
