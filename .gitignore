@@ -1,8 +1,35 @@
-models/*
-!models/urgency/
-models/urgency/*
-!models/urgency/LogisticRegression_UrgencyType.pkl
-__pycache__/
-.pytest_cache/
+# Secrets
 .env
+*.key
+*.pem
+
+# Database
 tickets.db
+
+# Models
+models/problem_type/catboost_problem_type.cbm
+models/urgency/LogisticRegression_UrgencyType.pkl
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Test / CI
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Streamlit
+.streamlit/secrets.toml

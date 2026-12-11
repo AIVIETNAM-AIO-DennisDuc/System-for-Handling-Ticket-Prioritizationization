@@ -25,7 +25,7 @@ Return only JSON, no explanation:
 """
 
 
-def llm_classify(text, model="gpt-6-luna"):
+def llm_classify(text, model="gpt-luna-6"):
     """Return {"category": ..., "urgency": ...}, or None if the call fails or the answer is invalid."""
     try:
         response = OpenAI(timeout=10).responses.create(

@@ -1,5 +1,6 @@
 """Giao diện Streamlit. Chỉ hiển thị; logic nằm trong thư mục ticket_system."""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -28,7 +29,10 @@ def render_sidebar(pipeline):
                                                config.URGENCY_THRESHOLD, 0.05),
         "use_llm": st.sidebar.toggle("LLM fallback", value=True),
     }
-    st.sidebar.caption("API LLM: chưa tích hợp (ticket_system/llm_fallback.py).")
+    if os.environ.get("OPENAI_API_KEY"):
+        st.sidebar.success("API LLM: đã tích hợp ✅")
+    else:
+        st.sidebar.warning("API LLM: thiếu OPENAI_API_KEY")
     if not pipeline.urgency_model.is_integrated:
         st.sidebar.warning("Model urgency chưa tích hợp: chưa tính được priority và SLA.")
     return settings

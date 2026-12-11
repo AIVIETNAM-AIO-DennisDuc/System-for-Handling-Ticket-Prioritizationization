@@ -81,11 +81,11 @@ Random Forest dùng TF-IDF theo từ, độ sâu tối đa 64 và ít nhất hai
 
 Ba mô hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng. Cột recall ghi số ca critical nhận đúng trên tổng số ca critical.
 
-| Thuật toán | Accuracy | Macro-F1 | Recall `critical` |
-| --- | ---: | ---: | ---: |
-| **Logistic Regression (model chính)** | 99,13% | 0,9770 | 23/24 |
-| Random Forest (baseline) | 98,99% | 0,9697 | 21/24 |
-| Linear SVM | 98,73% | 0,9668 | 21/24 |
+| Thuật toán                            | Accuracy | Macro-F1 | Recall `critical` |
+| ------------------------------------- | -------: | -------: | ----------------: |
+| **Logistic Regression (model chính)** |   99,13% |   0,9770 |             23/24 |
+| Random Forest (baseline)              |   98,99% |   0,9697 |             21/24 |
+| Linear SVM                            |   98,73% |   0,9668 |             21/24 |
 
 ### Kết luận
 
@@ -167,6 +167,3 @@ Ví dụ file JSON đầu vào:
   "time_at": "2026-12-10T10:00:00+07:00"
 }
 ```
-
-
-Test 
