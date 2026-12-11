@@ -1,7 +1,7 @@
 models/*
 !models/urgency/
 models/urgency/*
-!models/urgency/priority_pipeline.pkl
+!models/urgency/LogisticRegression_UrgencyType.pkl
 __pycache__/
 .pytest_cache/
 .env

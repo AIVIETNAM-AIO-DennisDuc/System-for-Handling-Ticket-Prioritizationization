@@ -5,7 +5,7 @@ from .. import config
 from .base import Classifier, Prediction
 
 URGENCY_MODEL_DIR = config.ROOT_DIR / "models" / "urgency"
-MODEL_FILENAME = "priority_pipeline.pkl"
+MODEL_FILENAME = "LogisticRegression_UrgencyType.pkl"
 
 
 class UrgencyClassifier(Classifier):

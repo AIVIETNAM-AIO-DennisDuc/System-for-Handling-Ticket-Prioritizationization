@@ -20,7 +20,7 @@ from ticket_system import config  # noqa: E402
 
 DATA_DIR = config.ROOT_DIR / "data" / "polaris_processed"
 URGENCY_MODEL_DIR = config.ROOT_DIR / "models" / "urgency"
-MODEL_FILENAME = "priority_pipeline.pkl"
+MODEL_FILENAME = "LogisticRegression_UrgencyType.pkl"
 LABELS = config.URGENCY_LEVELS
 SPLITS = ["train", "validation", "test"]
 
