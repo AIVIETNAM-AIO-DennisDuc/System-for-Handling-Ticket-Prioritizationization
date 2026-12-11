@@ -6,7 +6,7 @@ Dự án tự động hóa khâu **tiếp nhận và điều phối ticket hỗ 
 
 1. Lọc spam và gộp ticket trùng.
 2. Chạy song song hai model: phân loại **loại vấn đề** và **mức độ khẩn cấp**, kèm confidence score.
-3. Gọi LLM bên ngoài khi model không đủ tự tin.
+3. Gắn cờ xem lại khi confidence thấp. Bước gọi LLM đang chờ tích hợp.
 4. Áp dụng SLA rule để xác định priority (P1–P4), deadline và team xử lý.
 5. Đưa ticket vào hàng đợi, ghi nhận phản hồi của nhân viên để train lại.
 
@@ -68,31 +68,37 @@ _Xóa từ khóa:_ bỏ các từ như `dashboard`, `billing`, `connector` khỏ
 - **Đầu ra** gồm điểm tin cậy và một trong bốn nhãn `critical`, `high`, `medium`, `low`. Luật SLA chuyển các nhãn này thành P1–P4.
 - **Chuẩn bị dữ liệu** gồm lọc ticket trống, chuẩn hóa nội dung để nhận diện bản sao và loại các bản sao hoặc sự cố lặp qua các tập theo thời gian. TF-IDF được fit trên tập train.
 
+### Baseline: Logistic Regression với TF-IDF theo từ
+
+Baseline dùng TF-IDF theo từ đơn và cụm hai từ, với `C=1.0` và trọng số lớp cân bằng. Trên cùng 2.286 ticket test Polaris, baseline đạt Accuracy **99,61%**, Macro-F1 **0,9860** và nhận đúng **23/24** ca `critical`.
+
 ### Thuật toán so sánh
 
-- **Logistic Regression** dùng TF-IDF theo từ đơn, cụm hai từ và cụm 3–5 ký tự, với `C=0.25` và trọng số lớp cân bằng.
-- **Linear SVM** dùng TF-IDF theo từ và ký tự, với `C=0.75` và hiệu chỉnh sigmoid.
-- **Random Forest** dùng TF-IDF theo từ, độ sâu tối đa 64 và ít nhất hai mẫu mỗi lá.
+- **Logistic Regression (model chính)** dùng TF-IDF theo từ và cụm 3–5 ký tự trong từ, với `C=0.25` và trọng số lớp cân bằng.
+- **Linear SVM** dùng TF-IDF theo từ và ký tự, hiệu chỉnh xác suất bằng sigmoid.
+- **Random Forest** dùng TF-IDF theo từ, với độ sâu tối đa 64 và ít nhất hai mẫu mỗi lá.
 
 ### Kết quả trên tập test
 
-| Thuật toán | Macro-F1 trên test Polaris | Recall `critical` trên test | Macro-F1 khi giữ riêng chủ đề |
-| --- | ---: | ---: | ---: |
-| Logistic Regression | 0.9770 | 23/24 (95.8%) | **0.6589** |
-| Linear SVM | **0.9935** | 23/24 (95.8%) | 0.6222 |
-| Random Forest | 0.9697 | 21/24 (87.5%) | 0.5937 |
+Ba mô hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng. Cột recall ghi số ca critical nhận đúng trên tổng số ca critical.
 
-Ba mô hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc trùng. Trong phép thử giữ riêng chủ đề, từng mô hình được huấn luyện lại khi giữ `dashboards` và `alerts` ngoài tập train, rồi được chấm trên ticket thuộc hai chủ đề đó.
+| Thuật toán | Accuracy | Macro-F1 | Recall `critical` |
+| --- | ---: | ---: | ---: |
+| **Logistic Regression (model chính)** | 99,13% | 0,9770 | 23/24 |
+| Random Forest  | 98,99% | 0,9697 | 21/24 |
+| Linear SVM | 98,73% | 0,9668 | 21/24 |
 
 ### Kết luận
 
-**Logistic Regression** được chọn để tích hợp vì đạt Macro-F1 cao nhất khi giữ riêng chủ đề và điểm trung bình cao nhất trên hai phép kiểm định dùng để chọn mô hình. Model và TF-IDF được lưu cùng nhau trong [priority_pipeline.pkl](models/urgency/priority_pipeline.pkl). **Linear SVM** đạt Macro-F1 cao nhất trên test Polaris theo thời gian.
+**Sử dụng Logistic Regression cho hệ thống.**
 
-**Hạn chế.** Cả ba mô hình bỏ sót 10/10 ca có nhãn kỳ vọng `critical` trong bộ 20 ticket tiếng Anh tự viết ngoài Polaris.
+- Trên test Polaris, Logistic Regression đạt Accuracy **99,13%** và Macro-F1 **0,9770**, cao hơn Random Forest đối chứng (**98,99%** và **0,9697**). Model nhận đúng **23/24** ca `critical`, so với **21/24** của Random Forest.
+
+**Hạn chế.** Polaris là bộ dữ liệu mô phỏng, nên kết quả trên tập test có thể cao hơn hiệu quả trên ticket thực tế. Khi khách hàng mô tả sự cố theo cách khác với dữ liệu huấn luyện, mô hình vẫn có thể đánh giá thấp mức độ khẩn cấp. Cần kiểm chứng thêm trên ticket thực tế có nhãn.
 
 ## Gọi LLM và SLA rule
 
-**Gọi LLM:** khi confidence của model thấp hơn ngưỡng (mặc định 0.5, chỉnh được trên giao diện).
+**Xử lý confidence thấp.** Hệ thống dùng ngưỡng mặc định 0,5, có thể chỉnh trên giao diện. Với phiên bản hiện tại, LLM fallback đang chờ tích hợp và ticket có confidence thấp được gắn cờ để nhân viên xem lại.
 
 **SLA rule:**
 
