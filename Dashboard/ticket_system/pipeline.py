@@ -1,24 +1,22 @@
 """Full pipeline for one message: I. preprocessing -> II. classification -> III. SLA."""
 
-from datetime import datetime
-
-from core.classifier import predict
-from core.llm_fallback import llm_classify
-from core.preprocessing import create_ticket, find_duplicate, parse_time, preprocess_ticket
-from core.sla import apply_sla_rules, sla_status, team_for
+from ticket_system.classifier import predict
+from ticket_system.llm_fallback import llm_classify
+from ticket_system.preprocessing import create_ticket, find_duplicate, parse_time, preprocess_ticket
+from ticket_system.sla import apply_sla_rules, team_for
 
 
 class TicketError(Exception):
     """The ticket could not be processed; the message can be shown to the user."""
 
 
-def process_ticket(tickets, content, tier, time_at, problem, urgent, threshold, llm_model=None):
+def process_ticket(tickets, content, tier, time_at, problem, urgent, threshold, use_llm=False):
     """Process one message and save the result in the `tickets` list.
 
     problem, urgent: (classifier, vectorizer) of each task.
-    llm_model: LLM to ask when confidence < threshold, or None to turn the fallback off.
-    Returns (ticket, outcome); outcome is "created", "merged", or "llm_failed"
-    (created, but the LLM fallback failed so the models' labels were kept).
+    use_llm: ask the LLM when confidence < threshold; its answer is then the final one.
+    Returns (ticket, steps). steps is None if the message was merged into an old ticket, else
+    {"model": the models' answer, "llm": the LLM's answer or None, "llm_error": text or None}.
     """
     # I. Ingestion & preprocessing
     try:
@@ -30,9 +28,7 @@ def process_ticket(tickets, content, tier, time_at, problem, urgent, threshold, 
     # Same issue as an old ticket -> merge into it instead of creating a new one
     duplicate = find_duplicate(text, tickets)
     if duplicate is not None:
-        old = tickets[duplicate]
-        old["merged"] += 1
-        return old, "merged"
+        return tickets[duplicate], None
 
     # II. AI classification: two models, each returns label + confidence
     try:
@@ -43,13 +39,17 @@ def process_ticket(tickets, content, tier, time_at, problem, urgent, threshold, 
                           "and its fitted vectorizer.") from e
 
     confidence = min(category_conf, urgency_conf)
-    classified_by, outcome = "model", "created"
-    if llm_model and confidence < threshold:
-        result = llm_classify(text, llm_model)
-        if result:
-            category, urgency, classified_by = result["category"], result["urgency"], "llm"
-        else:
-            outcome = "llm_failed"
+    steps = {
+        "model": {"category": category, "urgency": urgency, "confidence": round(confidence, 2)},
+        "llm": None,
+        "llm_error": None,
+    }
+    if use_llm and confidence < threshold:
+        try:
+            steps["llm"] = llm_classify(text)
+            category, urgency = steps["llm"]["category"], steps["llm"]["urgency"]
+        except Exception as e:  # keep the models' labels
+            steps["llm_error"] = type(e).__name__
 
     # III. SLA & prioritization
     created_at = parse_time(clean["time_at"])
@@ -64,16 +64,12 @@ def process_ticket(tickets, content, tier, time_at, problem, urgent, threshold, 
         "urgency": urgency,
         "priority": priority,
         "confidence": round(confidence, 2),
-        "classified_by": classified_by,
         "sla_deadline": deadline,
         "team": team,
         "assigned_to": f"{team} team",
         "first_response_at": None,
-        "sla_status": None,
+        "sla_status": "on_track",  # updated by the SLA monitor
         "status": "open",
-        "notified": False,
-        "merged": 0,
     }
-    ticket["sla_status"] = sla_status(ticket, datetime.now())
     tickets.append(ticket)
-    return ticket, outcome
+    return ticket, steps

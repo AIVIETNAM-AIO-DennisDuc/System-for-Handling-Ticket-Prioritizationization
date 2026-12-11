@@ -1,13 +1,10 @@
-"""Streamlit UI only. The logic is in core/."""
-
 from datetime import datetime
-
 import pandas as pd
 import streamlit as st
-
-from core.classifier import load_model_file
-from core.pipeline import TicketError, process_ticket
-from core.sla import check_sla
+from ticket_system.classifier import load_model_file
+from ticket_system.llm_fallback import LLM_MODEL
+from ticket_system.pipeline import TicketError, process_ticket
+from ticket_system.sla import check_sla, sla_status
 
 MONITOR_EVERY = "30s"  # how often the SLA monitor re-checks every ticket
 QUEUE_ORDER = {"overdue": 0, "near_deadline": 1, "on_track": 2}
@@ -19,8 +16,7 @@ st.title("🎟️Support Ticket Dashboard")
 # Sidebar: settings
 
 confidence_threshold = st.sidebar.slider("Confidence threshold", 0.1, 0.9, 0.5, 0.1, format="%.1f")
-llm_fallback = st.sidebar.toggle("LLM fallback")
-llm_model = st.sidebar.selectbox("LLM model", ("gpt-6-luna", "gpt-5", "gpt-6"))  # only gpt-6-luna is tested
+llm_fallback = st.sidebar.toggle(f"LLM fallback ({LLM_MODEL})")
 
 
 # Sidebar: two classifiers, one per task (Problem Type, Urgent level)
@@ -32,12 +28,19 @@ def load_model(data):
 
 
 def classifier_section(title, options):
-    """Sidebar block: pick a model, upload its weights. Returns (classifier, vectorizer)."""
+    """Sidebar block: pick a model (dropdown only if there is a choice), upload its weights.
+
+    Returns (classifier, vectorizer).
+    """
     st.sidebar.divider()
-    name = st.sidebar.selectbox(f"Classifier model ({title})", options)
+    if len(options) == 1:
+        name = options[0]
+        st.sidebar.markdown(f"Classifier model ({title})")
+    else:
+        name = st.sidebar.selectbox(f"Classifier model ({title})", options)
     uploaded = st.sidebar.file_uploader(
         f"Upload weights for {name}",
-        type=["pkl", "pt", "joblib"],
+        type=["pkl", "cbm"],
         key=f"{title}_{name}",  # switching model clears the uploaded file
         help="One file with the classifier and its fitted vectorizer (sklearn Pipeline, dict or tuple).",
     )
@@ -51,14 +54,14 @@ def classifier_section(title, options):
     if model is None:
         st.sidebar.error("No classifier (with predict) found in the file.")
     else:
-        st.sidebar.success(f"✅ {title} model loaded")
+        st.sidebar.success(f"✅Model loaded")
     return model, vectorizer
 
 
 problem_model, problem_vectorizer = classifier_section(
-    "Problem Type", ["Logistic Regression", "SVM (Support Vector Machine)", "Random Forest"])
+    "Problem Type", ["CatBoost"])
 urgency_model, urgency_vectorizer = classifier_section(
-    "Urgent level", ["Decision Tree", "CatBoost"])
+    "Urgent level", ["Logistic Regression"])
 
 
 # All tickets are kept here (lost when the browser tab is refreshed)
@@ -68,27 +71,52 @@ tickets = st.session_state.tickets
 
 
 def show_result(content, tier, time_at):
-    """Run the pipeline on one message and show what happened."""
+    """Run the pipeline on one message and show the ticket. Returns the classification steps."""
     try:
         with st.spinner("Processing ticket..."):
-            ticket, outcome = process_ticket(
+            ticket, steps = process_ticket(
                 tickets, content, tier, time_at,
                 problem=(problem_model, problem_vectorizer),
                 urgent=(urgency_model, urgency_vectorizer),
                 threshold=confidence_threshold,
-                llm_model=llm_model if llm_fallback else None,
+                use_llm=llm_fallback,
             )
     except TicketError as e:
         st.error(str(e))
+        return None
+
+    if steps is None:
+        st.info(f"🔁 Duplicate → merged into {ticket['ticket_id']}.")
+        return None
+    st.success(f"{ticket['ticket_id']}: {ticket['priority']} · {ticket['category']} → {ticket['assigned_to']}")
+    st.json({**ticket,
+             "created_at": str(ticket["created_at"]),
+             "sla_deadline": str(ticket["sla_deadline"]),
+             "sla_status": sla_status(ticket, datetime.now())})
+    return steps
+
+
+def show_llm_fallback(steps):
+    """Separate box: was the ticket sent to the LLM, and what is its final answer?"""
+    st.subheader("LLM fallback")
+    if steps is None:
+        st.info(f"Tickets with confidence below {confidence_threshold:.1f} are sent to {LLM_MODEL}.")
         return
 
-    if outcome == "merged":
-        st.info(f"🔁 Duplicate → merged into {ticket['ticket_id']}.")
+    model, llm = steps["model"], steps["llm"]
+    if llm is None and steps["llm_error"] is None:
+        st.success(f"Not needed: confidence {model['confidence']:.2f} is not below {confidence_threshold:.1f}.")
         return
-    if outcome == "llm_failed":
-        st.warning("LLM fallback failed → keeping the models' labels.")
-    st.success(f"{ticket['ticket_id']}: {ticket['priority']} · {ticket['category']} → {ticket['assigned_to']}")
-    st.json({**ticket, "created_at": str(ticket["created_at"]), "sla_deadline": str(ticket["sla_deadline"])})
+
+    st.warning(f"Low confidence ({model['confidence']:.2f}) → sent to {LLM_MODEL}")
+    col_model, col_llm = st.columns(2)
+    col_model.caption("Model output")
+    col_model.json(model)
+    col_llm.caption("LLM output (final)")
+    if llm:
+        col_llm.json(llm)
+    else:
+        col_llm.error(f"LLM call failed ({steps['llm_error']}). The model output is kept.")
 
 
 # Main dashboard
@@ -108,6 +136,7 @@ with col_input:
         )
         clicked = col_button.button("Classify ticket", type="primary", width="stretch")
 
+steps = None
 with col_result:
     with st.container(border=True):
         st.subheader("Prioritized ticket")
@@ -120,7 +149,11 @@ with col_result:
                        if m is None]
             st.warning(f"Please upload the {' and '.join(missing)} model first.")
         else:
-            show_result(content, tier, time_at)
+            steps = show_result(content, tier, time_at)
+
+if llm_fallback:
+    with col_input.container(border=True):
+        show_llm_fallback(steps)
 
 
 @st.fragment(run_every=MONITOR_EVERY)
@@ -165,8 +198,7 @@ def queue_and_sla_monitor():
             df["order"] = df["sla_status"].map(QUEUE_ORDER)
             queue = df.sort_values(["order", "priority", "sla_deadline"])[
                 ["ticket_id", "priority", "sla_status", "status", "assigned_to", "category",
-                 "customer_tier", "content", "created_at", "sla_deadline", "confidence",
-                 "classified_by", "merged"]
+                 "customer_tier", "content", "created_at", "sla_deadline", "confidence"]
             ]
             st.dataframe(queue, hide_index=True, width="stretch")
 
