@@ -1,4 +1,6 @@
-# HỆ THỐNG PHÂN LOẠI MỨC ĐỘ KHẨN CẤP CỦA TICKET HỖ TRỢ (ITSM)
+<h1 align="center">HỆ THỐNG PHÂN LOẠI MỨC ĐỘ KHẨN CẤP CỦA TICKET HỖ TRỢ (ITSM)</h1>
+
+---
 
 ## I. GIỚI THIỆU
 
@@ -10,9 +12,13 @@ Dự án tự động hóa khâu **tiếp nhận và điều phối ticket hỗ 
 4. Áp dụng SLA rule để xác định priority (P1–P4), deadline và team xử lý.
 5. Đưa ticket vào hàng đợi, ghi nhận phản hồi của nhân viên để train lại.
 
+---
+
 ## II. KIẾN TRÚC
 
 <img width="8010" height="9360" alt="AI2027_Conquer_System_Pipeline_Final drawio" src="https://github.com/user-attachments/assets/848fd650-a877-45fb-acf8-fe3a52aa5fe5" />
+
+---
 
 ## III. CÔNG NGHỆ SỬ DỤNG
 
@@ -25,9 +31,13 @@ Dự án tự động hóa khâu **tiếp nhận và điều phối ticket hỗ 
 | Lưu trữ          | SQLite                 |
 | Kiểm thử         | pytest                 |
 
+---
+
 ## IV. TẬP DỮ LIỆU
 
 [Polaris Support Tickets v2](https://huggingface.co/datasets/VladislavMarinovich/polaris-support-tickets-v2): ticket hỗ trợ **mô phỏng**, tiếng Anh. Chi tiết xem [data/README.md](data/README.md).
+
+---
 
 ## V. MODEL 1: PHÂN LOẠI VẤN ĐỀ
 
@@ -35,13 +45,19 @@ Dự án tự động hóa khâu **tiếp nhận và điều phối ticket hỗ 
 - **Đầu ra:** một trong 8 nhãn (`alerts`, `attribution`, `billing`, `connectors`, `dashboards`, `northstar`, `reports`, `users_workspace`) và confidence score.
 - **Tiền xử lý:** chuyển chữ thường; che email, URL, số; bỏ dấu câu; loại ticket trùng trong tập train.
 
+---
+
 ### V.1. Thuật toán baseline: Decision Tree
 
 Dùng đặc trưng TF-IDF (1–2 từ). Đơn giản, train nhanh, làm mốc so sánh.
 
+---
+
 ### V.2. Thuật toán chính: CatBoost
 
 Gradient boosting, nhận trực tiếp văn bản qua `text_features`. Cấu hình: 500 vòng, learning rate 0.15, depth 6, cân bằng trọng số lớp.
+
+---
 
 ### V.3. Kết quả trên tập test
 
@@ -53,14 +69,20 @@ Gradient boosting, nhận trực tiếp văn bản qua `text_features`. Cấu h�
 
 _Xóa từ khóa:_ bỏ các từ như `dashboard`, `billing`, `connector` khỏi ticket test để xem model có phụ thuộc vào từ khóa không.
 
+---
+
 ### V.4. Kết luận
 
-**Sử dụng CatBoost** cho hệ thống:
+**Sử dụng CatBoost:**:
 
 - Tốt hơn baseline ở cả bốn chỉ số, và bền hơn rõ rệt khi thiếu từ khóa.
 - Confidence sát với độ chính xác thực tế (ECE thấp nhất), phù hợp để quyết định khi nào gọi LLM.
 
-**Hạn chế:** Logistic Regression có Accuracy và Macro-F1 cao hơn CatBoost một chút. Điểm số cao một phần do dữ liệu mô phỏng khá dễ, nên kết quả trên ticket thật có thể thấp hơn.
+**Hạn chế:**
+
+- Logistic Regression có Accuracy và Macro-F1 cao hơn CatBoost một chút. Điểm số cao một phần do dữ liệu mô phỏng khá dễ, nên kết quả trên ticket thật có thể thấp hơn.
+
+---
 
 ## VI. MODEL 2: PHÂN LOẠI MỨC ĐỘ KHẨN CẤP
 
@@ -68,14 +90,20 @@ _Xóa từ khóa:_ bỏ các từ như `dashboard`, `billing`, `connector` khỏ
 - **Đầu ra** gồm điểm tin cậy và một trong bốn nhãn `critical`, `high`, `medium`, `low`. Luật SLA chuyển các nhãn này thành P1–P4.
 - **Chuẩn bị dữ liệu** gồm lọc ticket trống, chuẩn hóa nội dung để nhận diện bản sao và loại các bản sao hoặc sự cố lặp qua các tập theo thời gian. TF-IDF được fit trên tập train.
 
+---
+
 ### VI.1. Thuận toán Baseline: Random Forest
 
 Random Forest dùng TF-IDF theo từ, độ sâu tối đa 64 và ít nhất hai mẫu mỗi lá. Kết quả của mô hình này là mốc so sánh trên tập test Polaris.
+
+---
 
 ### VI.2. Thuật toán so sánh
 
 - **Logistic Regression (model chính)** dùng TF-IDF theo từ và cụm 3–5 ký tự trong từ, với `C=0.25` và trọng số lớp cân bằng.
 - **Linear SVM** dùng TF-IDF theo từ và ký tự, hiệu chỉnh xác suất bằng sigmoid.
+
+---
 
 ### VI.3. Kết quả trên tập test
 
@@ -87,17 +115,27 @@ Ba mô hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc
 | Random Forest (baseline)              |   98,99% |   0,9697 |             21/24 |
 | Linear SVM                            |   98,73% |   0,9668 |             21/24 |
 
+---
+
 ### VI.4. Kết luận
 
 **Sử dụng Logistic Regression cho hệ thống.**
 
 - Trên test Polaris, Logistic Regression đạt Accuracy **99,13%** và Macro-F1 **0,9770**, cao hơn Random Forest baseline (**98,99%** và **0,9697**). Model nhận đúng **23/24** ca `critical`, so với **21/24** của Random Forest.
 
-**Hạn chế.** Polaris là bộ dữ liệu mô phỏng, nên kết quả trên tập test có thể cao hơn hiệu quả trên ticket thực tế. Khi khách hàng mô tả sự cố theo cách khác với dữ liệu huấn luyện, mô hình vẫn có thể đánh giá thấp mức độ khẩn cấp. Cần kiểm chứng thêm trên ticket thực tế có nhãn.
+---
+
+**Hạn chế**
+
+- Polaris là bộ dữ liệu mô phỏng, nên kết quả trên tập test có thể cao hơn hiệu quả trên ticket thực tế. Khi khách hàng mô tả sự cố theo cách khác với dữ liệu huấn luyện, mô hình vẫn có thể đánh giá thấp mức độ khẩn cấp. Cần kiểm chứng thêm trên ticket thực tế có nhãn.
+
+---
 
 ## VII. TÍCH HỢP LLM VÀ SLA RULE
 
 **Xử lý confidence thấp.** Hệ thống dùng ngưỡng mặc định 0,5, có thể chỉnh trên giao diện. Ticket có confidence thấp sẽ được gọi LLM (OpenAI) phân loại lại. Nếu LLM thất bại, ticket được gắn cờ để nhân viên xem lại.
+
+---
 
 **SLA rule:**
 
@@ -109,6 +147,8 @@ Ba mô hình được chấm trên cùng 2.286 ticket test Polaris sau khi lọc
 | low          | P4       | 72 giờ       |
 
 Thời hạn được nhân với hệ số theo khách hàng (enterprise 0.5, growth 0.75, starter 1.0), tính từ lúc khách gửi. Các hệ số và tên team là giá trị tạm, sửa trong `ticket_system/config.py`.
+
+---
 
 ## VIII. CẤU TRÚC THƯ MỤC
 
@@ -136,7 +176,11 @@ Thời hạn được nhân với hệ số theo khách hàng (enterprise 0.5, g
 └── requirements.txt           # Các thư viện Python cần cho dự án
 ```
 
+---
+
 ## IX. CÀI ĐẶT VÀ CHẠY
+
+---
 
 ### IX.1. Bước 1: Chuẩn bị file `.env`
 
@@ -176,6 +220,8 @@ docker run -d -p 8501:8501 --env-file .env --name ticket-system ticket-system
 
 3. Mở trình duyệt tại `http://localhost:8501`.
 
+---
+
 **Dừng và chạy lại (khi không sửa code)**
 
 1. Dừng container đang chạy nhưng vẫn giữ lại trạng thái
@@ -189,6 +235,8 @@ docker stop ticket-system
 ```bash
 docker start ticket-system
 ```
+
+---
 
 **Build lại image mới (sau khi sửa code):**
 
@@ -223,6 +271,8 @@ Yêu cầu: Python 3.11+.
 pip install -r requirements.txt
 ```
 
+---
+
 **Chạy ứng dụng:**
 
 ```bash
@@ -230,6 +280,8 @@ streamlit run Dashboard/Web_UI.py
 ```
 
 Mở trình duyệt tại `http://localhost:8501`.
+
+---
 
 **Chạy kiểm thử:**
 
@@ -250,15 +302,13 @@ python training/train_urgency.py
 
 ---
 
----
-
 ## X. NHÓM PHÁT TRIỂN
 
 Dự án được phát triển bởi nhóm 3 thành viên:
 
-- **Lê Vũ Xuân An** — Học viên AIO 2027
-- **Võ Nguyễn Việt Đức** — Học viên AIO 2027
-- **Nguyễn Quốc Huy** — Học viên AIO 2027
+1. **Lê Vũ Xuân An** — Học viên AIO 2027
+2. **Võ Nguyễn Việt Đức** — Học viên AIO 2027
+3. **Nguyễn Quốc Huy** — Học viên AIO 2027
 
 ---
 
