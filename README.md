@@ -22,14 +22,14 @@ Dự án tự động hóa khâu **tiếp nhận và điều phối ticket hỗ 
 
 ## III. CÔNG NGHỆ SỬ DỤNG
 
-| Nhóm             | Công nghệ              |
-| ---------------- | ---------------------- |
-| Ngôn ngữ         | Python 3.10+           |
-| Giao diện        | Streamlit              |
-| Machine Learning | CatBoost, scikit-learn |
-| Xử lý dữ liệu    | pandas                 |
-| Lưu trữ          | SQLite                 |
-| Kiểm thử         | pytest                 |
+| Nhóm             | Công nghệ                                   |
+| ---------------- | ------------------------------------------- |
+| Ngôn ngữ         | Python 3.10+                                |
+| Giao diện        | Streamlit                                   |
+| Machine Learning | Logistic Regression, CatBoost, scikit-learn |
+| Xử lý dữ liệu    | pandas                                      |
+| Lưu trữ          | SQLite                                      |
+| Kiểm thử         | pytest                                      |
 
 ---
 
